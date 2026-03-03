@@ -3000,13 +3000,19 @@ class GhosttyNSView: NSView, NSUserInterfaceValidations {
         )
 #endif
 
+        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        let hasMarkedText = markedText.length > 0
+
         // Fast path for control-modified terminal input (for example Ctrl+D).
         //
-        // These keys are terminal control input, not text composition, so we bypass
+        // While IME marked text is active, control keys belong to the input method
+        // (e.g. Ctrl+H editing preedit). In that case we must keep AppKit text
+        // interpretation in the loop and skip this terminal fast path.
+        //
+        // Outside IME composition these keys are terminal control input, so we bypass
         // AppKit text interpretation and send a single deterministic Ghostty key event.
         // This avoids intermittent drops after rapid split close/reparent transitions.
-        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-        if flags.contains(.control) && !flags.contains(.command) && !flags.contains(.option) {
+        if flags.contains(.control) && !flags.contains(.command) && !flags.contains(.option) && !hasMarkedText {
             ghostty_surface_set_focus(surface, true)
             var keyEvent = ghostty_input_key_s()
             keyEvent.action = event.isARepeat ? GHOSTTY_ACTION_REPEAT : GHOSTTY_ACTION_PRESS
